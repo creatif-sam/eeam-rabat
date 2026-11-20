@@ -207,6 +207,114 @@ export default function UsersAdminPanel({
     setSavingId(null)
   }
 
+  const who = (profile: ProfileRecord) => profile.full_name ?? profile.email ?? "cet utilisateur"
+
+  function renderRole(profile: ProfileRecord) {
+    return canManageRoles ? (
+      <select
+        value={normalizeRole(profile.role) ?? "membre_cp"}
+        onChange={event => void handleRoleChange(profile.id, event.target.value)}
+        disabled={savingId === profile.id || profile.id === currentUserId}
+        aria-label={`Rôle de ${who(profile)}`}
+        className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-200 outline-none focus:border-cyan-400 disabled:opacity-60"
+      >
+        {ROLE_OPTIONS.map(option => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+    ) : (
+      <span className="inline-flex rounded-full bg-cyan-50 dark:bg-cyan-900/20 px-2.5 py-1 text-xs font-medium text-cyan-700 dark:text-cyan-400">
+        {formatRole(profile.role)}
+      </span>
+    )
+  }
+
+  function renderAccess(profile: ProfileRecord) {
+    if (canApprove && profile.id !== currentUserId) {
+      return (
+        <div className="flex items-center gap-1">
+          {profile.approved ? (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                <CheckCircle size={11} /> Approuvé
+              </span>
+              <button
+                onClick={() => void handleApproval(profile.id, false)}
+                disabled={savingId === profile.id}
+                title="Révoquer l'accès"
+                aria-label={`Révoquer l'accès de ${who(profile)}`}
+                className="ml-1 p-1 text-red-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-40"
+              >
+                <XCircle size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <Clock size={11} /> En attente
+              </span>
+              <button
+                onClick={() => void handleApproval(profile.id, true)}
+                disabled={savingId === profile.id}
+                title="Approuver"
+                aria-label={`Approuver ${who(profile)}`}
+                className="ml-1 p-1 text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400 disabled:opacity-40"
+              >
+                <CheckCircle size={16} />
+              </button>
+            </>
+          )}
+        </div>
+      )
+    }
+    return (
+      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
+        profile.approved
+          ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400"
+          : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400"
+      }`}>
+        {profile.approved ? <CheckCircle size={11} /> : <Clock size={11} />}
+        {profile.approved ? "Approuvé" : "En attente"}
+      </span>
+    )
+  }
+
+  function renderActions(profile: ProfileRecord) {
+    return (
+      <div className="inline-flex shrink-0 items-center justify-end gap-1">
+        <button
+          onClick={() => setViewingId(profile.id)}
+          title="Voir les détails"
+          aria-label={`Voir les détails de ${who(profile)}`}
+          className="rounded-lg p-2 text-gray-400 hover:bg-cyan-50 hover:text-cyan-600 dark:hover:bg-cyan-900/20 dark:hover:text-cyan-400 transition-colors"
+        >
+          <Eye size={16} />
+        </button>
+        {canManageRoles && profile.id !== currentUserId && (
+          <>
+            <button
+              onClick={() => setToReset(profile)}
+              disabled={resettingId === profile.id}
+              title="Nouveau mot de passe temporaire"
+              aria-label={`Nouveau mot de passe temporaire pour ${who(profile)}`}
+              className="rounded-lg p-2 text-gray-400 hover:bg-cyan-50 hover:text-cyan-600 dark:hover:bg-cyan-900/20 dark:hover:text-cyan-400 transition-colors disabled:opacity-40"
+            >
+              {resettingId === profile.id ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
+            </button>
+            <button
+              onClick={() => setToDelete(profile)}
+              title="Supprimer le compte"
+              aria-label={`Supprimer le compte de ${who(profile)}`}
+              className="rounded-lg p-2 text-gray-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20 dark:hover:text-rose-400 transition-colors"
+            >
+              <Trash2 size={16} />
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
@@ -280,7 +388,29 @@ export default function UsersAdminPanel({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Phones: one card per person (the table needs ~800px) */}
+        <ul className="md:hidden divide-y divide-gray-100 dark:divide-gray-800 -mx-4 border-t border-gray-100 dark:border-gray-800">
+          {filteredProfiles.map(profile => (
+            <li key={profile.id} className="px-4 py-3.5 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-gray-900 dark:text-gray-100 break-words">{profile.full_name ?? "Sans nom"}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 break-all">{profile.email ?? "Email non renseigné"}</p>
+                </div>
+                {renderActions(profile)}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {renderRole(profile)}
+                {renderAccess(profile)}
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        {/* Tablets and desktop. `relative` keeps absolutely positioned
+            children (e.g. the sr-only "Actions" label) inside the scroll box,
+            otherwise they widen the whole page on small screens. */}
+        <div className="hidden md:block relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-gray-800">
               <tr>
@@ -308,68 +438,8 @@ export default function UsersAdminPanel({
                   </td>
                   <td className="p-3 text-gray-600 dark:text-gray-300">{profile.email ?? "-"}</td>
                   <td className="p-3 text-gray-600 dark:text-gray-300 hidden md:table-cell">{profile.church ?? "-"}</td>
-                  <td className="p-3">
-                    {canManageRoles ? (
-                      <select
-                        value={normalizeRole(profile.role) ?? "membre_cp"}
-                        onChange={event => void handleRoleChange(profile.id, event.target.value)}
-                        disabled={savingId === profile.id || profile.id === currentUserId}
-                        className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-200 outline-none focus:border-cyan-400 disabled:opacity-60"
-                      >
-                        {ROLE_OPTIONS.map(option => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="inline-flex rounded-full bg-cyan-50 dark:bg-cyan-900/20 px-2.5 py-1 text-xs font-medium text-cyan-700 dark:text-cyan-400">
-                        {formatRole(profile.role)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3">
-                    {canApprove && profile.id !== currentUserId ? (
-                      <div className="flex items-center gap-1">
-                        {profile.approved ? (
-                          <>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                              <CheckCircle size={11} /> Approuvé
-                            </span>
-                            <button
-                              onClick={() => void handleApproval(profile.id, false)}
-                              disabled={savingId === profile.id}
-                              title="Révoquer l'accès"
-                              className="ml-1 text-red-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-40"
-                            >
-                              <XCircle size={15} />
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                              <Clock size={11} /> En attente
-                            </span>
-                            <button
-                              onClick={() => void handleApproval(profile.id, true)}
-                              disabled={savingId === profile.id}
-                              title="Approuver"
-                              className="ml-1 text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400 disabled:opacity-40"
-                            >
-                              <CheckCircle size={15} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    ) : (
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
-                        profile.approved
-                          ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400"
-                          : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400"
-                      }`}>
-                        {profile.approved ? <CheckCircle size={11} /> : <Clock size={11} />}
-                        {profile.approved ? "Approuvé" : "En attente"}
-                      </span>
-                    )}
-                  </td>
+                  <td className="p-3">{renderRole(profile)}</td>
+                  <td className="p-3">{renderAccess(profile)}</td>
                   <td className="p-3 hidden lg:table-cell">
                     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
                       profile.completed
@@ -384,50 +454,18 @@ export default function UsersAdminPanel({
                       ? new Date(profile.created_at).toLocaleDateString("fr-FR")
                       : "-"}
                   </td>
-                  <td className="p-3 text-right">
-                    <div className="inline-flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => setViewingId(profile.id)}
-                        title="Voir les détails"
-                        aria-label={`Voir les détails de ${profile.full_name ?? profile.email ?? "cet utilisateur"}`}
-                        className="rounded-lg p-2 text-gray-400 hover:bg-cyan-50 hover:text-cyan-600 dark:hover:bg-cyan-900/20 dark:hover:text-cyan-400 transition-colors"
-                      >
-                        <Eye size={16} />
-                      </button>
-                      {canManageRoles && profile.id !== currentUserId && (
-                        <>
-                        <button
-                          onClick={() => setToReset(profile)}
-                          disabled={resettingId === profile.id}
-                          title="Nouveau mot de passe temporaire"
-                          aria-label={`Nouveau mot de passe temporaire pour ${profile.full_name ?? profile.email ?? "cet utilisateur"}`}
-                          className="rounded-lg p-2 text-gray-400 hover:bg-cyan-50 hover:text-cyan-600 dark:hover:bg-cyan-900/20 dark:hover:text-cyan-400 transition-colors disabled:opacity-40"
-                        >
-                          {resettingId === profile.id ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
-                        </button>
-                        <button
-                          onClick={() => setToDelete(profile)}
-                          title="Supprimer le compte"
-                          aria-label={`Supprimer le compte de ${profile.full_name ?? profile.email ?? "cet utilisateur"}`}
-                          className="rounded-lg p-2 text-gray-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20 dark:hover:text-rose-400 transition-colors"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
+                  <td className="p-3 text-right">{renderActions(profile)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-
-          {!filteredProfiles.length && (
-            <div className="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-              Aucun utilisateur trouvé.
-            </div>
-          )}
         </div>
+
+        {!filteredProfiles.length && (
+          <div className="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+            Aucun utilisateur trouvé.
+          </div>
+        )}
       </div>
 
       <UserDetailsDialog userId={viewingId} onClose={closeDetails} />
