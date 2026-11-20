@@ -364,11 +364,25 @@ export default function EventsTab() {
                 }`}>
                   {day}
                 </div>
+                {/* Phones: a tappable dot per event (cells are ~40px wide) */}
+                {dayEvents.length > 0 && (
+                  <div className="flex flex-wrap gap-1 sm:hidden">
+                    {dayEvents.map(ev => (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => setSelectedEvent(ev)}
+                        aria-label={ev.title}
+                        className={`${ev.color || "bg-blue-500"} h-2.5 w-2.5 rounded-full ring-2 ring-transparent active:ring-cyan-300`}
+                      />
+                    ))}
+                  </div>
+                )}
                 {dayEvents.map(ev => (
                   <div
                     key={ev.id}
                     onClick={() => setSelectedEvent(ev)}
-                    className={`${ev.color || "bg-blue-500"} text-white text-xs px-1.5 py-0.5 rounded mb-0.5 cursor-pointer truncate hover:opacity-80 transition-opacity flex items-center gap-0.5`}
+                    className={`${ev.color || "bg-blue-500"} hidden sm:flex text-white text-xs px-1.5 py-0.5 rounded mb-0.5 cursor-pointer truncate hover:opacity-80 transition-opacity items-center gap-0.5`}
                   >
                     {ev.is_recurring && <RefreshCw size={8} className="flex-shrink-0 opacity-80" />}
                     <span className="truncate">{ev.title}</span>

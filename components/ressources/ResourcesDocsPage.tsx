@@ -349,7 +349,7 @@ export default function ResourcesDocsPage({ role }: { role: string | null }) {
                     onClick={() =>
                       handleDeleteResource(resource.id, resource.file_path)
                     }
-                    className="opacity-0 group-hover:opacity-100 shrink-0 p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
+                    className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 shrink-0 p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
                     title="Supprimer"
                   >
                     <Trash2 size={14} />

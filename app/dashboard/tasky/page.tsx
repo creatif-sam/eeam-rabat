@@ -292,7 +292,7 @@ export default function TaskyPage() {
             <div key={p.id} className="group relative">
               <button
                 onClick={() => setActiveProject(p.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 [@media(hover:none)]:pr-9 rounded-lg text-sm font-medium transition-all ${
                   activeProject === p.id
                     ? "bg-cyan-50 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300"
                     : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -302,7 +302,7 @@ export default function TaskyPage() {
                 <span className="truncate flex-1 text-left">{p.name}</span>
                 <span className="text-xs text-gray-400 font-normal">{tasks.filter(t => t.project_id === p.id).length}</span>
               </button>
-              <button onClick={() => deleteProject(p.id)} aria-label="Supprimer le projet" className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-1 rounded text-gray-400 hover:text-rose-500 transition-all">
+              <button onClick={() => deleteProject(p.id)} aria-label="Supprimer le projet" className="absolute right-2 top-1/2 -translate-y-1/2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded text-gray-400 hover:text-rose-500 transition-all">
                 <Trash2 size={12} />
               </button>
             </div>
@@ -384,7 +384,7 @@ export default function TaskyPage() {
                               <p className="text-sm font-medium text-gray-800 dark:text-gray-200 leading-snug line-clamp-2">{task.title}</p>
                               <button onClick={e => { e.stopPropagation(); deleteTask(task.id); }}
                                 aria-label="Supprimer la tâche"
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-rose-50 text-gray-400 hover:text-rose-500 transition-all shrink-0">
+                                className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded hover:bg-rose-50 text-gray-400 hover:text-rose-500 transition-all shrink-0">
                                 <Trash2 size={12} />
                               </button>
                             </div>
