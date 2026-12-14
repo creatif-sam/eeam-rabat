@@ -4,32 +4,9 @@ import { useRef, useState } from "react"
 import { ImagePlus, Loader2, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 import { removeHeroImage, uploadHeroImage } from "@/app/dashboard/site/actions"
+import { compressImage } from "@/lib/site/compress-image"
 import { DEFAULT_HERO_IMAGES, UPLOADED_IMAGE_FOCUS, type HeroSlideId } from "@/lib/site/hero"
 
-const MAX_WIDTH = 2000
-const TARGET_BYTES = 2 * 1024 * 1024
-
-/**
- * Phone photos are often 5–10 MB: resize to 2000 px wide and re-encode as
- * JPEG in the browser, so uploads are quick and the homepage stays light.
- */
-async function compress(file: File): Promise<File> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, MAX_WIDTH / bitmap.width)
-  const canvas = document.createElement("canvas")
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-
-  for (const quality of [0.85, 0.75, 0.65]) {
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality))
-    if (blob && (blob.size <= TARGET_BYTES || quality === 0.65)) {
-      return new File([blob], "hero.jpg", { type: "image/jpeg" })
-    }
-  }
-  return file
-}
 
 export default function HeroImagePicker({
   slide,
@@ -51,7 +28,7 @@ export default function HeroImagePicker({
     try {
       const body = new FormData()
       body.set("slide", slide)
-      body.set("file", await compress(file))
+      body.set("file", await compressImage(file))
       const result = await uploadHeroImage(body)
       if (!result.ok) return void toast.error(result.error)
       onChange(result.url)

@@ -107,9 +107,10 @@ export default function Footer() {
               <ul className="space-y-3">
                 {[
                   { href: "/#home", label: "Accueil" },
+                  { href: "/leadership", label: "Leadership" },
+                  { href: "/evenements", label: "Événements" },
                   { href: "/#services", label: "Services" },
                   { href: "/#calendar", label: "Calendrier" },
-                  { href: "/#events", label: "Événements" },
                   { href: "/auth/login", label: "Connexion" },
                 ].map(({ href, label }) => (
                   <li key={href}>

@@ -9,6 +9,7 @@ import {
   type Announcement,
 } from "@/lib/site/announcements"
 import { HERO_IMAGE_KEYS, HERO_KEYS, settingsToHero, settingsToHeroImages } from "@/lib/site/hero"
+import { LEADERSHIP_KEY, parseLeadership } from "@/lib/site/leadership"
 
 /** Everything that changes the public website, in one place. */
 const EDITOR_ROLES = ["admin", "pastor", "corps_pastoral"]
@@ -30,7 +31,7 @@ export default async function PublicSitePage({
   const canEditFormAccess = FORM_ACCESS_ROLES.includes(role)
 
   const [settings, announcements, appSettings] = await Promise.all([
-    supabase.from("site_settings").select("key, value").in("key", [...Object.values(YEAR_THEME_KEYS), ...Object.values(HERO_KEYS), ...Object.values(HERO_IMAGE_KEYS)]),
+    supabase.from("site_settings").select("key, value").in("key", [...Object.values(YEAR_THEME_KEYS), ...Object.values(HERO_KEYS), ...Object.values(HERO_IMAGE_KEYS), LEADERSHIP_KEY]),
     supabase.from("site_announcements").select(ANNOUNCEMENT_COLUMNS),
     canEditFormAccess ? supabase.from("app_settings").select("key, value") : Promise.resolve({ data: [] }),
   ])
@@ -41,7 +42,11 @@ export default async function PublicSitePage({
 
   const requested = (await searchParams).tab
   const initialTab: SiteTab =
-    requested === "formulaires" && canEditFormAccess ? "formulaires" : requested === "annonces" ? "annonces" : "banniere"
+    requested === "formulaires" && canEditFormAccess
+      ? "formulaires"
+      : requested === "annonces" || requested === "leadership"
+        ? requested
+        : "banniere"
 
   return (
     <PublicSiteHub
@@ -54,6 +59,7 @@ export default async function PublicSitePage({
       initialAnnouncements={sortAnnouncements((announcements.data ?? []) as Announcement[])}
       initialHero={settingsToHero(settings.data)}
       initialHeroImages={settingsToHeroImages(settings.data)}
+      initialLeaders={parseLeadership(settings.data?.find((r) => r.key === LEADERSHIP_KEY)?.value)}
       formSettings={formSettings}
     />
   )

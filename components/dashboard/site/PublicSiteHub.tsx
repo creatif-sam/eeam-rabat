@@ -3,14 +3,16 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CalendarDays, ChevronRight, ExternalLink, GalleryHorizontal, Globe, KeyRound, Megaphone } from "lucide-react"
+import { CalendarDays, ChevronRight, ExternalLink, GalleryHorizontal, Globe, KeyRound, Megaphone, UsersRound } from "lucide-react"
 import HeroSettings from "@/components/dashboard/site/HeroSettings"
+import LeadershipSettings from "@/components/dashboard/site/LeadershipSettings"
+import type { Leader } from "@/lib/site/leadership"
 import type { HeroContent, HeroImages } from "@/lib/site/hero"
 import AnnouncementsManager from "@/components/dashboard/annonces/AnnouncementsManager"
 import SettingsClient from "@/app/dashboard/settings/SettingsClient"
 import type { Announcement, YearTheme } from "@/lib/site/announcements"
 
-export type SiteTab = "banniere" | "annonces" | "formulaires"
+export type SiteTab = "banniere" | "annonces" | "leadership" | "formulaires"
 
 /**
  * "Site public": every dashboard control that changes what visitors see on
@@ -26,6 +28,7 @@ export default function PublicSiteHub({
   initialAnnouncements,
   initialHero,
   initialHeroImages,
+  initialLeaders,
   formSettings,
 }: {
   initialTab: SiteTab
@@ -37,6 +40,7 @@ export default function PublicSiteHub({
   initialAnnouncements: Announcement[]
   initialHero: HeroContent
   initialHeroImages: HeroImages
+  initialLeaders: Leader[]
   formSettings: Record<string, string>
 }) {
   const [tab, setTab] = useState<SiteTab>(initialTab)
@@ -45,6 +49,7 @@ export default function PublicSiteHub({
   const tabs: { id: SiteTab; label: string; icon: typeof Megaphone }[] = [
     { id: "banniere", label: "Bannière d'accueil", icon: GalleryHorizontal },
     { id: "annonces", label: "Thème & annonces", icon: Megaphone },
+    { id: "leadership", label: "Leadership", icon: UsersRound },
     ...(canEditFormAccess ? [{ id: "formulaires" as const, label: "Accès aux formulaires", icon: KeyRound }] : []),
   ]
 
@@ -112,6 +117,7 @@ export default function PublicSiteHub({
         {tab === "banniere" && (
           <HeroSettings initialHero={initialHero} initialImages={initialHeroImages} yearTheme={initialTheme} onEditYearTheme={() => select("annonces")} />
         )}
+        {tab === "leadership" && <LeadershipSettings initialLeaders={initialLeaders} />}
         {tab === "annonces" && (
           <AnnouncementsManager
             embedded
