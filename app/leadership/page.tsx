@@ -40,14 +40,25 @@ function Portrait({ leader, sizes, className }: { leader: Leader; sizes: string;
   );
 }
 
-/** Corps pastoral: large portrait cards. */
-function PastorCard({ leader }: { leader: Leader }) {
+/**
+ * Portrait card, one per row on phones. Corps pastoral: 3 per row on
+ * computers, title in red. Conseil Presbytéral: 4 per row, title in teal.
+ */
+function LeaderCard({ leader, council = false }: { leader: Leader; council?: boolean }) {
   return (
     <article className="group overflow-hidden rounded-[12px] border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-xl transition-shadow">
-      <Portrait leader={leader} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 380px" className="aspect-[4/5]" />
-      <div className="p-5 sm:p-6">
-        <h3 className="text-xl font-semibold text-gray-900 dark:text-white">{leader.name}</h3>
-        {leader.title && <p className="mt-1 text-sm font-semibold uppercase tracking-wide text-[#b72736] dark:text-[#de6370]">{leader.title}</p>}
+      <Portrait
+        leader={leader}
+        sizes={council ? "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 300px" : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 380px"}
+        className="aspect-[4/5]"
+      />
+      <div className={council ? "p-4 sm:p-5" : "p-5 sm:p-6"}>
+        <h3 className={`${council ? "text-lg" : "text-xl"} font-semibold text-gray-900 dark:text-white`}>{leader.name}</h3>
+        {leader.title && (
+          <p className={`mt-1 text-sm font-semibold uppercase tracking-wide ${council ? "text-[#227077] dark:text-[#68cbd4]" : "text-[#b72736] dark:text-[#de6370]"}`}>
+            {leader.title}
+          </p>
+        )}
         {leader.phone && (
           <a
             href={telHref(leader.phone)}
@@ -57,29 +68,6 @@ function PastorCard({ leader }: { leader: Leader }) {
           </a>
         )}
       </div>
-    </article>
-  );
-}
-
-/** Conseil Presbytéral: compact cards. */
-function CouncilCard({ leader }: { leader: Leader }) {
-  return (
-    <article className="group text-center">
-      <Portrait
-        leader={leader}
-        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 220px"
-        className="aspect-square rounded-[10px] shadow-sm group-hover:shadow-lg transition-shadow"
-      />
-      <h3 className="mt-3 text-[15px] font-semibold text-gray-900 dark:text-white leading-snug">{leader.name}</h3>
-      {leader.title && <p className="mt-0.5 text-xs font-medium text-[#227077] dark:text-[#68cbd4]">{leader.title}</p>}
-      {leader.phone && (
-        <a
-          href={telHref(leader.phone)}
-          className="mt-1.5 inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-[#227077] dark:hover:text-[#90d9e0]"
-        >
-          <Phone size={11} /> {leader.phone}
-        </a>
-      )}
     </article>
   );
 }
@@ -112,11 +100,11 @@ async function LeadershipContent() {
             </div>
             {group.id === "pasteurs" ? (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {people.map((l) => <PastorCard key={l.id} leader={l} />)}
+                {people.map((l) => <LeaderCard key={l.id} leader={l} />)}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5 sm:gap-x-6">
-                {people.map((l) => <CouncilCard key={l.id} leader={l} />)}
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                {people.map((l) => <LeaderCard key={l.id} leader={l} council />)}
               </div>
             )}
           </section>
