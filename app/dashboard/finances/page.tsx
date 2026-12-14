@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { periodRange } from "@/lib/finance/categories"
-import FinancesClient from "@/components/finances/FinancesClient"
-import { getFinanceData } from "./actions"
+import FinanceHub from "@/components/finances/FinanceHub"
+import { getBudgetOverview, getFinanceData } from "./actions"
 
 const VIEW_ROLES = ["admin", "pastor", "corps_pastoral", "treasurer"]
 const EDIT_ROLES = ["admin", "treasurer"]
@@ -16,14 +16,16 @@ export default async function FinancesPage() {
   const role = (profile?.role ?? "").trim().toLowerCase()
   if (!VIEW_ROLES.includes(role)) redirect("/dashboard")
 
-  // Current month in Morocco time
+  // Current month in Morocco time, for the transactions list
   const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Casablanca" }))
   const { start, end } = periodRange("month", now)
-  const initial = await getFinanceData(start, end)
+  const [initial, overview] = await Promise.all([getFinanceData(start, end), getBudgetOverview()])
 
   return (
-    <FinancesClient
+    <FinanceHub
       canEdit={EDIT_ROLES.includes(role)}
+      initialOverview={overview.ok ? overview.data : null}
+      overviewError={overview.ok ? null : overview.error}
       initialRange={{ start, end }}
       initialData={initial.ok ? initial.data : null}
       initialError={initial.ok ? null : initial.error}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
 import { toast } from "sonner"
 import Alert from "@mui/material/Alert"
 import Box from "@mui/material/Box"
@@ -47,17 +47,15 @@ import {
   TrendingUp,
 } from "@mui/icons-material"
 import {
-  EXPENSE_CATEGORIES,
-  LEGACY_EXPENSE,
   PERIOD_LABELS,
-  REVENUE_CATEGORIES,
   categoryLabel,
   formatMAD,
   periodRange,
   type Period,
   type Transaction,
 } from "@/lib/finance/categories"
-import { deleteTransaction, getFinanceData, type FinanceData } from "@/app/dashboard/finances/actions"
+import { deleteTransaction, getFinanceData, getLinesForDate, type FinanceData } from "@/app/dashboard/finances/actions"
+import { isoDay, mapLegacy, type BudgetLine } from "@/lib/finance/budget"
 import TransactionDialog from "./TransactionDialog"
 
 type Range = { start: string; end: string }
@@ -144,11 +142,14 @@ export default function FinancesClient({
   initialRange,
   initialData,
   initialError,
+  embedded = false,
 }: {
   canEdit: boolean
   initialRange: Range
   initialData: FinanceData | null
   initialError: string | null
+  /** Inside the Finances hub, which shows its own title */
+  embedded?: boolean
 }) {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down("md"))
@@ -168,6 +169,21 @@ export default function FinancesClient({
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [toDelete, setToDelete] = useState<Transaction | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Budget lines (this church year and the previous one) give categories their names
+  const [lines, setLines] = useState<BudgetLine[]>([])
+  const [labels, setLabels] = useState<Record<string, string>>({})
+  useEffect(() => {
+    const today = new Date()
+    const lastYear = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate())
+    Promise.all([getLinesForDate(isoDay(today)), getLinesForDate(isoDay(lastYear))]).then(([cur, prev]) => {
+      const map: Record<string, string> = {}
+      for (const r of [prev, cur]) if (r.ok) for (const l of r.data) map[l.code] = l.groupe ? `${l.libelle} (${l.groupe})` : l.libelle
+      setLabels(map)
+      if (cur.ok) setLines(cur.data)
+    })
+  }, [])
+  const label = (categorie: string) => labels[mapLegacy(categorie)] ?? categoryLabel(categorie)
 
   function load(next: Range) {
     if (!next.start || !next.end || next.start > next.end) return
@@ -196,7 +212,7 @@ export default function FinancesClient({
     return transactions.filter((t) => {
       if (typeFilter !== "all" && t.type !== typeFilter) return false
       if (!q) return true
-      return [t.description, categoryLabel(t.categorie), t.source, t.vendeur, String(t.montant)]
+      return [t.description, label(t.categorie), t.source, t.vendeur, String(t.montant)]
         .filter(Boolean)
         .join(" ")
         .toLowerCase()
@@ -206,20 +222,14 @@ export default function FinancesClient({
 
   const pageRows = filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
 
-  const revenueRows = useMemo(
-    () =>
-      REVENUE_CATEGORIES.map((c) => ({ label: c.label, value: data?.byCategory[c.value] ?? 0 }))
-        .filter((r) => r.value > 0)
-        .sort((a, b) => b.value - a.value),
-    [data]
-  )
-  const expenseRows = useMemo(
-    () =>
-      [...EXPENSE_CATEGORIES.map((c) => ({ label: c.label, value: data?.byCategory[c.value] ?? 0 })), { label: "Non catégorisé", value: data?.byCategory[LEGACY_EXPENSE] ?? 0 }]
-        .filter((r) => r.value > 0)
-        .sort((a, b) => b.value - a.value),
-    [data]
-  )
+  // Totals per budget line over the period, largest first
+  const byLine = (type: "revenu" | "depense") => {
+    const totals = new Map<string, number>()
+    for (const t of transactions) if (t.type === type) totals.set(label(t.categorie), (totals.get(label(t.categorie)) ?? 0) + t.montant)
+    return [...totals].map(([l, value]) => ({ label: l, value })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value)
+  }
+  const revenueRows = useMemo(() => byLine("revenu"), [transactions, labels]) // eslint-disable-line react-hooks/exhaustive-deps
+  const expenseRows = useMemo(() => byLine("depense"), [transactions, labels]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const totals = data?.totals ?? { revenus: 0, depenses: 0, solde: 0 }
 
@@ -237,7 +247,7 @@ export default function FinancesClient({
     const rows = transactions.map((t) => ({
       Date: t.date_transaction.slice(0, 10),
       Type: t.type === "revenu" ? "Revenu" : "Dépense",
-      Catégorie: categoryLabel(t.categorie),
+      Catégorie: label(t.categorie),
       Description: t.description,
       "Provenance / Fournisseur": t.type === "revenu" ? t.source ?? "" : t.vendeur ?? "",
       "Montant (MAD)": t.type === "revenu" ? t.montant : -t.montant,
@@ -286,11 +296,15 @@ export default function FinancesClient({
       {/* Header */}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
         <Box>
-          <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
-            Finances
-          </Typography>
+          {!embedded && (
+            <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
+              Finances
+            </Typography>
+          )}
           <Typography variant="body2" color="text.secondary">
-            {canEdit ? "Suivi des revenus et des dépenses de la paroisse" : "Consultation des finances de la paroisse"}
+            {embedded
+              ? "Toutes les opérations, y compris les saisies du dimanche."
+              : canEdit ? "Suivi des revenus et des dépenses de la paroisse" : "Consultation des finances de la paroisse"}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1.5}>
@@ -433,7 +447,7 @@ export default function FinancesClient({
                     {t.description}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {fmtDay(t.date_transaction)} · {categoryLabel(t.categorie)}
+                    {fmtDay(t.date_transaction)} · {label(t.categorie)}
                   </Typography>
                 </Box>
                 {amountCell(t)}
@@ -464,7 +478,7 @@ export default function FinancesClient({
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Chip size="small" variant="outlined" color={t.type === "revenu" ? "success" : "error"} label={categoryLabel(t.categorie)} />
+                      <Chip size="small" variant="outlined" color={t.type === "revenu" ? "success" : "error"} label={label(t.categorie)} />
                     </TableCell>
                     <TableCell sx={{ color: "text.secondary" }}>{(t.type === "revenu" ? t.source : t.vendeur) || "—"}</TableCell>
                     <TableCell align="right">{amountCell(t)}</TableCell>
@@ -491,7 +505,7 @@ export default function FinancesClient({
         )}
       </Card>
 
-      <TransactionDialog open={dialogOpen} transaction={editing} onClose={() => setDialogOpen(false)} onSaved={() => load(range)} />
+      <TransactionDialog open={dialogOpen} transaction={editing} lines={lines} onClose={() => setDialogOpen(false)} onSaved={() => load(range)} />
 
       <Dialog open={!!toDelete} onClose={() => !deleting && setToDelete(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Supprimer cette transaction ?</DialogTitle>

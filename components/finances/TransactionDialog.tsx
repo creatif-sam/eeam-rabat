@@ -8,6 +8,7 @@ import DialogActions from "@mui/material/DialogActions"
 import DialogContent from "@mui/material/DialogContent"
 import DialogTitle from "@mui/material/DialogTitle"
 import InputAdornment from "@mui/material/InputAdornment"
+import ListSubheader from "@mui/material/ListSubheader"
 import MenuItem from "@mui/material/MenuItem"
 import Stack from "@mui/material/Stack"
 import TextField from "@mui/material/TextField"
@@ -23,6 +24,7 @@ import {
   type TxType,
 } from "@/lib/finance/categories"
 import { saveTransaction } from "@/app/dashboard/finances/actions"
+import { groupLines, mapLegacy, type BudgetLine } from "@/lib/finance/budget"
 
 type Draft = {
   type: TxType
@@ -47,11 +49,14 @@ const blank = (): Draft => ({
 export default function TransactionDialog({
   open,
   transaction,
+  lines = [],
   onClose,
   onSaved,
 }: {
   open: boolean
   transaction: Transaction | null
+  /** Budget lines of the church year in progress (empty = former generic categories) */
+  lines?: BudgetLine[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -71,10 +76,15 @@ export default function TransactionDialog({
             source: transaction.source ?? "",
             vendeur: transaction.vendeur ?? "",
           }
-        : blank()
+        : { ...blank(), categorie: firstCode("recette") }
     )
-  }, [open, transaction])
+  }, [open, transaction]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const useLines = lines.length > 0
+  function firstCode(sens: "recette" | "depense") {
+    if (!useLines) return sens === "recette" ? "offrande" : "fonctionnement"
+    return lines.filter((l) => l.sens === sens).sort((a, b) => a.ordre - b.ordre)[0]?.code ?? ""
+  }
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const isExpense = draft.type === "depense"
   const categories = isExpense ? EXPENSE_CATEGORIES : REVENUE_CATEGORIES
@@ -115,7 +125,7 @@ export default function TransactionDialog({
             value={draft.type}
             onChange={(_, v: TxType | null) => {
               if (!v) return
-              setDraft((d) => ({ ...d, type: v, categorie: v === "revenu" ? "offrande" : "fonctionnement" }))
+              setDraft((d) => ({ ...d, type: v, categorie: firstCode(v === "revenu" ? "recette" : "depense") }))
             }}
           >
             <ToggleButton value="revenu" color="success" sx={{ textTransform: "none", fontWeight: 600, gap: 1 }}>
@@ -153,19 +163,37 @@ export default function TransactionDialog({
 
           <TextField
             select
-            label={isExpense ? "Catégorie de dépense" : "Type de revenu"}
-            value={draft.categorie}
+            label={isExpense ? "Poste de dépense" : "Poste de recette"}
+            value={useLines ? mapLegacy(draft.categorie) : draft.categorie}
             onChange={(e) => set("categorie", e.target.value)}
             fullWidth
+            slotProps={{ select: { MenuProps: { slotProps: { paper: { sx: { maxHeight: 420 } } } } } }}
           >
-            {categories.map((c) => (
-              <MenuItem key={c.value} value={c.value}>
-                {c.label}
-              </MenuItem>
-            ))}
-            {isExpense && draft.categorie === LEGACY_EXPENSE && (
-              <MenuItem value={LEGACY_EXPENSE}>Non catégorisé</MenuItem>
-            )}
+            {useLines
+              ? [
+                  ...groupLines(lines, isExpense ? "depense" : "recette").flatMap((g, i) => [
+                    ...(g.groupe ? [<ListSubheader key={`h-${i}`}>{g.groupe}</ListSubheader>] : []),
+                    ...g.lines.map((l) => (
+                      <MenuItem key={l.code} value={l.code} sx={g.groupe ? { pl: 4 } : undefined}>
+                        {l.libelle}
+                      </MenuItem>
+                    )),
+                  ]),
+                  // An older transaction whose category is not a budget line yet
+                  ...(draft.categorie && !lines.some((l) => l.code === mapLegacy(draft.categorie))
+                    ? [<MenuItem key="legacy" value={draft.categorie}>Ancienne catégorie (à reclasser)</MenuItem>]
+                    : []),
+                ]
+              : [
+                  ...categories.map((c) => (
+                    <MenuItem key={c.value} value={c.value}>
+                      {c.label}
+                    </MenuItem>
+                  )),
+                  ...(isExpense && draft.categorie === LEGACY_EXPENSE
+                    ? [<MenuItem key="legacy" value={LEGACY_EXPENSE}>Non catégorisé</MenuItem>]
+                    : []),
+                ]}
           </TextField>
 
           <TextField
