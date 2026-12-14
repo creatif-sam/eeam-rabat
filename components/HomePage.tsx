@@ -79,17 +79,9 @@ export default function HomePage() {
         <AttendanceForm />
       </BaseModal>
 
-      <MobileNavbar
-        onNavigate={(section) => {
-          const element = document.getElementById(section);
-          if (element) {
-            element.scrollIntoView({ behavior: "smooth" });
-          }
-        }}
-        onMember={() => router.push("/inscription-membre")}
-      />
-
       <Footer />
+
+      <MobileNavbar />
     </div>
   );
 }

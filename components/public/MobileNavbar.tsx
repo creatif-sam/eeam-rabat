@@ -1,99 +1,90 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Home, Users, Calendar, Clock, ChevronUp, LogIn } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { CalendarDays, ChevronUp, Home, LogIn, UserPlus, UsersRound } from "lucide-react";
 
-interface MobileNavbarProps {
-  onNavigate?: (section: string) => void;
-  onLogin?: () => void;
-  onMember?: () => void;
-}
+/** Phone navigation for the public site (bottom bar). Replaces the header menu on small screens. */
+const NAV_ITEMS = [
+  { href: "/", label: "Accueil", icon: Home },
+  { href: "/inscription-membre", label: "Enregistrement", icon: UserPlus },
+  { href: "/leadership", label: "Leadership", icon: UsersRound },
+  { href: "/evenements", label: "Événements", icon: CalendarDays },
+];
 
-export default function MobileNavbar({ onNavigate, onLogin, onMember }: MobileNavbarProps) {
+const isActive = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+
+export default function MobileNavbar({ onLogin }: { onLogin?: () => void }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const router = useRouter();
-
-  const navItems = [
-    { id: "home", label: "Accueil", icon: Home, color: "text-blue-600" },
-    { id: "enregistrement", label: "Enregistrement", icon: Users, color: "text-green-600", action: "modal" },
-    { id: "calendar", label: "Calendrier", icon: Calendar, color: "text-purple-600" },
-    { id: "events", label: "Événements", icon: Clock, color: "text-orange-600" }
-  ];
-
-  const handleNavigate = (sectionId: string) => {
-    const item = navItems.find(item => item.id === sectionId);
-    
-    if (item?.action === "modal" && sectionId === "enregistrement") {
-      if (onMember) onMember();
-    } else if (onNavigate) {
-      onNavigate(sectionId);
-    } else {
-      // Default scroll behavior
-      const element = document.getElementById(sectionId);
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-      }
-    }
-    setIsExpanded(false);
-  };
+  const pathname = usePathname() ?? "/";
 
   return (
     <>
-      {/* Mobile Bottom Navigation */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-950 border-t border-gray-200 dark:border-gray-800 shadow-lg">
-        <div className="flex items-center justify-around px-2 py-2">
-          {navItems.map((item) => {
-            const Icon = item.icon;
+      {/* Space so the last content (footer) isn't hidden behind the bar */}
+      <div className="md:hidden h-20" aria-hidden />
+
+      <nav
+        aria-label="Navigation principale"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-950 border-t border-gray-200 dark:border-gray-800 shadow-lg pb-[env(safe-area-inset-bottom)]"
+      >
+        <ul className="flex items-stretch justify-around px-1 py-1.5">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active = isActive(pathname, href);
             return (
-              <button
-                key={item.id}
-                onClick={() => handleNavigate(item.id)}
-                className="flex flex-col items-center justify-center p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors min-w-[60px]"
-              >
-                <Icon size={20} className={item.color} />
-                <span className="text-xs mt-1 font-medium text-gray-600 dark:text-gray-400">
-                  {item.label}
-                </span>
-              </button>
+              <li key={href} className="flex-1">
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => {
+                    setIsExpanded(false);
+                    if (active && href === "/") window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className={`relative flex flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition-colors ${
+                    active
+                      ? "text-[#b72736] dark:text-[#e99aa2]"
+                      : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                  }`}
+                >
+                  {active && <span aria-hidden className="absolute top-0 h-0.5 w-8 rounded-full bg-[#b72736]" />}
+                  <Icon size={20} strokeWidth={active ? 2.4 : 2} />
+                  <span className={`text-[11px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
+                </Link>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
-        {/* Expandable Quick Actions */}
-        <div className={`overflow-hidden transition-all duration-300 ${isExpanded ? 'max-h-32 pb-4' : 'max-h-0'}`}>
+        {/* Expandable quick actions */}
+        <div className={`overflow-hidden transition-all duration-300 ${isExpanded ? "max-h-32 pb-4" : "max-h-0"}`}>
           <div className="px-4 pt-2 border-t border-gray-100 dark:border-gray-800">
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                onClick={() => {
-                  onLogin ? onLogin() : router.push("/auth/login");
-                  setIsExpanded(false);
-                }}
-                className="flex items-center justify-center gap-2 p-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-lg text-sm font-medium"
-              >
-                <LogIn size={16} />
-                Connexion
-              </button>
-            </div>
+            <button
+              onClick={() => {
+                setIsExpanded(false);
+                if (onLogin) onLogin();
+                else router.push("/auth/login");
+              }}
+              className="flex w-full items-center justify-center gap-2 p-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-lg text-sm font-medium"
+            >
+              <LogIn size={16} />
+              Connexion
+            </button>
           </div>
         </div>
 
-        {/* Expand/Collapse Button */}
+        {/* Expand/collapse */}
         <button
+          type="button"
           onClick={() => setIsExpanded(!isExpanded)}
           aria-label={isExpanded ? "Réduire le menu" : "Plus d'options"}
           aria-expanded={isExpanded}
-          className="absolute -top-4 left-1/2 transform -translate-x-1/2 w-8 h-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-full shadow-lg flex items-center justify-center"
+          className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-full shadow-lg flex items-center justify-center"
         >
-          <ChevronUp
-            size={16}
-            className={`transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}
-          />
+          <ChevronUp size={16} className={`transition-transform duration-300 ${isExpanded ? "rotate-180" : ""}`} />
         </button>
-      </div>
-
-      {/* Bottom padding for mobile to account for navbar */}
-      <div className="md:hidden h-20"></div>
+      </nav>
     </>
   );
 }

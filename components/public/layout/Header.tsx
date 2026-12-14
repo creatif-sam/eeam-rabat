@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LogIn, Menu, X } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import AnnouncementBar from "@/components/public/AnnouncementBar";
@@ -11,8 +10,8 @@ import InstallAppButton from "@/components/pwa/InstallAppButton";
 
 const NAV_LINKS = [
   { href: "/", label: "Accueil" },
-  { href: "/leadership", label: "Leadership" },
   { href: "/evenements", label: "Événements" },
+  { href: "/leadership", label: "Leadership" },
 ];
 
 const isActive = (pathname: string, href: string) =>
@@ -21,21 +20,11 @@ const isActive = (pathname: string, href: string) =>
 export default function Header({ onLogin }: { onLogin?: () => void }) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  // Close the phone menu when navigating or pressing Escape
-  useEffect(() => setMenuOpen(false), [pathname]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
 
   return (
     <>
     <AnnouncementBar />
-    <header className="relative z-40 bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-sm transition-colors duration-300">
+    <header className="bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-sm transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
         <div className="flex items-center justify-between gap-4">
           {/* Logo + Title → homepage */}
@@ -111,53 +100,9 @@ export default function Header({ onLogin }: { onLogin?: () => void }) {
                 Connexion
               </span>
             </button>
-
-            {/* Phone menu button */}
-            <button
-              type="button"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-expanded={menuOpen}
-              aria-controls="menu-mobile"
-              aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
-              className="md:hidden grid h-11 w-11 place-items-center rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
-            >
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
           </div>
         </div>
       </div>
-
-      {/* Phone navigation panel */}
-      {menuOpen && (
-        <nav
-          id="menu-mobile"
-          aria-label="Navigation principale"
-          className="md:hidden absolute inset-x-0 top-full border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-950 shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2"
-        >
-          <ul className="max-w-7xl mx-auto px-4 py-2">
-            {NAV_LINKS.map(({ href, label }) => {
-              const active = isActive(pathname, href);
-              return (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setMenuOpen(false)}
-                    className={`flex items-center justify-between rounded-[8px] px-3 py-3 text-base font-medium ${
-                      active
-                        ? "bg-[#fef1f2] text-[#97202d] dark:bg-[#5c141b]/40 dark:text-[#e99aa2]"
-                        : "text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-900"
-                    }`}
-                  >
-                    {label}
-                    {active && <span className="h-2 w-2 rounded-full bg-[#b72736]" aria-hidden />}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      )}
     </header>
     </>
   );

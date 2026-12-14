@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Header from "@/components/public/layout/Header";
 import Footer from "@/components/public/Footer";
+import MobileNavbar from "@/components/public/MobileNavbar";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,6 +11,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <Suspense fallback={null}>
         <Footer />
       </Suspense>
+      {/* Phones: bottom navigation (the header shows the links from tablet size up) */}
+      <MobileNavbar />
     </div>
   );
 }
