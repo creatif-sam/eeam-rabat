@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Eye, CheckCircle, Search, FileDown, X } from "lucide-react";
 import { toast } from "sonner";
+import CounsellingSettingsPanel from "@/components/dashboard/CounsellingSettingsPanel";
 
 type Counselling = {
   id: string;
@@ -225,11 +226,17 @@ export default function PastoralCounsellingList() {
   const hasActiveFilter = search || filterMonth || filterDate;
 
   if (!data.length && !hasActiveFilter) {
-    return <p className="text-gray-500">Aucun entretien programmé</p>;
+    return (
+      <div className="space-y-6">
+        <CounsellingSettingsPanel />
+        <p className="text-gray-500">Aucun entretien programmé</p>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6 md:space-y-8">
+      <CounsellingSettingsPanel />
 
       {/* ── Filter bar ────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 flex-wrap">

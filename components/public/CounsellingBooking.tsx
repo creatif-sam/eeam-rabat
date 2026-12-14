@@ -4,25 +4,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Save, Calendar, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import WhatsAppHint from "@/components/public/WhatsAppHint";
-import { createClient } from "@/lib/supabase/client";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { bookCounselling, getSlotCounts } from "@/app/actions/public-forms";
+import { getPublicCounsellingSetup, type PublicCounsellingSetup } from "@/app/actions/counselling";
+import {
+  formatClosureRange,
+  isDateClosed,
+  toLocalDateStr,
+  type PublicClosure,
+} from "@/lib/counselling/closures";
+import {
+  DEFAULT_SCHEDULE,
+  daysFor,
+  describeDays,
+  describeSchedule,
+  slotTimes,
+} from "@/lib/counselling/schedule";
 
-type Pastor = {
-  id: string;
-  name: string;
-  available_days: number[];
-};
-
-const DEFAULT_AVAILABLE_DAYS = [3, 5, 6];
-const DAY_NAMES_FR: Record<number, string> = {
-  0: "dimanche", 1: "lundi", 2: "mardi", 3: "mercredi",
-  4: "jeudi", 5: "vendredi", 6: "samedi",
-};
-
-function formatDayNames(days: number[]): string {
-  return [...days].sort().map(d => DAY_NAMES_FR[d]).join(" et ");
-}
 
 const inputClass =
   "w-full px-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 " +
@@ -32,18 +30,25 @@ const inputClass =
 
 const labelClass = "block text-sm font-semibold text-gray-800 dark:text-gray-200 mb-1.5";
 
-const MAX_PER_SLOT = 5;
 const MAX_REASON_LENGTH = 600;
 
-/** Next N valid counselling dates matching the given allowed weekdays, starting from today */
-function getNextAvailableDates(allowedDays: number[], count = 5): string[] {
+/**
+ * Next N bookable dates: allowed weekday and not closed from the dashboard.
+ * Dates are built in local time (toISOString() would shift them a day back
+ * in Morocco, UTC+1).
+ */
+function getNextAvailableDates(
+  allowedDays: number[],
+  closures: PublicClosure[],
+  pastorId: string,
+  count = 5
+): string[] {
   const dates: string[] = [];
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  while (dates.length < count) {
-    if (allowedDays.includes(d.getDay())) {
-      dates.push(d.toISOString().split("T")[0]);
-    }
+  for (let i = 0; i < 180 && dates.length < count; i++) {
+    const ds = toLocalDateStr(d);
+    if (allowedDays.includes(d.getDay()) && !isDateClosed(ds, pastorId, closures)) dates.push(ds);
     d.setDate(d.getDate() + 1);
   }
   return dates;
@@ -57,9 +62,10 @@ function formatChipDate(dateStr: string): string {
 }
 
 export default function PastoralCounsellingForm() {
-  const supabase = createClient();
-
-  const [pastors, setPastors] = useState<Pastor[]>([]);
+  // Days, hours, pastors' days and blocked days are set from the dashboard
+  const [setup, setSetup] = useState<PublicCounsellingSetup>({ schedule: DEFAULT_SCHEDULE, closures: [], pastors: [] });
+  const { schedule, closures, pastors } = setup;
+  const MAX_PER_SLOT = schedule.maxPerSlot;
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [dateError, setDateError] = useState("");
@@ -80,28 +86,9 @@ export default function PastoralCounsellingForm() {
     reason: ""
   });
 
-  const fetchPastors = useCallback(async () => {
-    // Try with `available_days` first; fall back to base fields if the
-    // column doesn't exist yet on a given Supabase project (same defensive
-    // pattern as the confirmed-column fallback elsewhere in this app).
-    const withDays = await supabase
-      .from("pastors")
-      .select("id,name,available_days")
-      .eq("active", true)
-      .order("name");
-
-    if (!withDays.error) {
-      setPastors((withDays.data || []) as Pastor[]);
-      return;
-    }
-
-    const fallback = await supabase
-      .from("pastors")
-      .select("id,name")
-      .eq("active", true)
-      .order("name");
-    setPastors((fallback.data || []).map(p => ({ ...p, available_days: DEFAULT_AVAILABLE_DAYS })));
-  }, [supabase]);
+  const loadSetup = useCallback(() => {
+    getPublicCounsellingSetup().then(setSetup).catch(() => {});
+  }, []);
 
   // Counts come from the server: booking details are never exposed publicly
   const fetchSlotCounts = useCallback(async (selectedDate: string) => {
@@ -109,56 +96,58 @@ export default function PastoralCounsellingForm() {
   }, []);
 
   useEffect(() => {
-    fetchPastors();
-  }, [fetchPastors]);
+    loadSetup();
+  }, [loadSetup]);
 
   useEffect(() => {
     if (date) fetchSlotCounts(date);
     else setSlotCounts({});
   }, [date, fetchSlotCounts]);
 
-  const generateTimes = (start: string, end: string) => {
-    const times: string[] = [];
-    let [h, m] = start.split(":").map(Number);
-    const [eh, em] = end.split(":").map(Number);
-    while (h < eh || (h === eh && m <= em)) {
-      times.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-      m += 30;
-      if (m === 60) { h++; m = 0; }
-    }
-    return times;
-  };
-
   // today's date string (YYYY-MM-DD) used as min for the date picker
-  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayStr = useMemo(() => toLocalDateStr(new Date()), []);
 
   const selectedPastor = useMemo(
     () => pastors.find(p => p.id === form.pastor_id) || null,
     [pastors, form.pastor_id]
   );
-  const allowedDays = selectedPastor?.available_days ?? DEFAULT_AVAILABLE_DAYS;
+  const allowedDays = daysFor(selectedPastor?.days, schedule);
 
-  const nextDates = useMemo(() => getNextAvailableDates(allowedDays, 5), [allowedDays]);
+  const nextDates = useMemo(
+    () => getNextAvailableDates(allowedDays, closures, form.pastor_id, 5),
+    [allowedDays, closures, form.pastor_id]
+  );
+
+  // Days with no counselling for everyone, shown in the info box
+  const generalClosures = useMemo(() => closures.filter(c => c.pastor_id === null).slice(0, 3), [closures]);
+
+  /** Why this date can't be booked, or "" if it can. */
+  const dateProblem = (value: string) => {
+    if (!value) return "";
+    const day = new Date(value + "T00:00:00").getDay();
+    if (!allowedDays.includes(day)) {
+      return selectedPastor
+        ? `${selectedPastor.name} est disponible uniquement le ${describeDays(allowedDays)}. Veuillez choisir une autre date.`
+        : `Les entretiens ont lieu uniquement le ${describeDays(allowedDays)}. Veuillez choisir une autre date.`;
+    }
+    if (isDateClosed(value, form.pastor_id, closures)) {
+      return closures.some(c => c.pastor_id === null && value >= c.from && value <= c.to)
+        ? "Il n'y a pas d'entretiens ce jour-là. Veuillez choisir une autre date."
+        : `${selectedPastor?.name ?? "Ce pasteur"} n'est pas disponible ce jour-là. Choisissez une autre date ou « Indifférent ».`;
+    }
+    return "";
+  };
 
   const getAvailableTimes = () => {
     if (!date) return [];
-    const day = new Date(date + "T00:00:00").getDay();
-    if (allowedDays.includes(day)) return generateTimes("16:30", "19:00");
-    return [];
+    if (dateProblem(date)) return [];
+    return slotTimes(schedule);
   };
 
   const handleDateChange = (value: string) => {
     setDate(value);
     setTime("");
-    setDateError("");
-    const day = new Date(value + "T00:00:00").getDay();
-    if (!allowedDays.includes(day)) {
-      setDateError(
-        selectedPastor
-          ? `${selectedPastor.name} est disponible uniquement le ${formatDayNames(allowedDays)}. Veuillez choisir une autre date.`
-          : "Les entretiens sont disponibles uniquement les mercredis, vendredis et samedis."
-      );
-    }
+    setDateError(dateProblem(value));
   };
 
   // If the visitor already picked a date and then switches to a pastor who
@@ -166,18 +155,16 @@ export default function PastoralCounsellingForm() {
   // prompt them to pick a new one instead of silently keeping a bad date.
   useEffect(() => {
     if (!date) return;
-    const day = new Date(date + "T00:00:00").getDay();
-    if (!allowedDays.includes(day)) {
+    const problem = dateProblem(date);
+    if (problem) {
       setDate("");
       setTime("");
-      setDateError(
-        selectedPastor
-          ? `${selectedPastor.name} est disponible uniquement le ${formatDayNames(allowedDays)}. Veuillez choisir une nouvelle date.`
-          : ""
-      );
+      setDateError(problem);
+    } else {
+      setDateError("");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.pastor_id]);
+  }, [form.pastor_id, setup]);
 
   // Validates a Moroccan mobile number: +212/00212/0 followed by 6 or 7 then 8 digits
   const validatePhone = (value: string) => {
@@ -209,8 +196,7 @@ export default function PastoralCounsellingForm() {
     // book_counselling_slot() (with a fallback if that migration is missing).
     const result = await bookCounselling(
       { ...form, counselling_date: date, counselling_time: time },
-      captcha,
-      MAX_PER_SLOT
+      captcha
     );
     setIsSubmitting(false);
     captchaRef.current?.reset();
@@ -218,6 +204,10 @@ export default function PastoralCounsellingForm() {
     if (!result.ok) {
       toast.error(result.error);
       if (result.code === "SLOT_FULL") fetchSlotCounts(date);
+      if (result.code === "DAY_CLOSED" || result.code === "PASTOR_UNAVAILABLE") {
+        loadSetup();
+        setDateError(result.error);
+      }
       return;
     }
 
@@ -265,7 +255,12 @@ export default function PastoralCounsellingForm() {
         <Calendar className="text-cyan-600 dark:text-cyan-400 mt-0.5 shrink-0" size={20} />
         <div className="text-sm text-cyan-800 dark:text-cyan-300">
           <p className="font-semibold">Horaires des entretiens pastoraux</p>
-          <p>Mercredi, vendredi et samedi de 16h30 à 19h00.</p>
+          <p>{describeSchedule(schedule)}</p>
+          {generalClosures.length > 0 && (
+            <p className="mt-1 font-medium">
+              Pas d&apos;entretiens : {generalClosures.map(formatClosureRange).join(", ")}.
+            </p>
+          )}
         </div>
       </div>
 
@@ -308,7 +303,7 @@ export default function PastoralCounsellingForm() {
         </select>
         {selectedPastor && (
           <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-            {selectedPastor.name} est disponible uniquement le {formatDayNames(allowedDays)}.
+            {selectedPastor.name} reçoit le {describeDays(allowedDays)}.
           </p>
         )}
       </div>

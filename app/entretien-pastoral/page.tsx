@@ -4,7 +4,7 @@ import BrandedLoader from "@/components/BrandedLoader";
 
 export const metadata = {
   title: "Entretien Pastoral – EEAM Rabat",
-  description: "Réservez un entretien avec nos pasteurs. Mercredi, vendredi et samedi de 16h30 à 19h00."
+  description: "Réservez en ligne un entretien avec l'un des pasteurs de l'EEAM Rabat."
 };
 
 export default function EntretienPastoralRoute() {

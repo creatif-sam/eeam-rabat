@@ -6,6 +6,9 @@ import { CAPTCHA_ERROR, isHuman } from "@/lib/turnstile"
 import { emailLayout, escapeHtml, sendEmail } from "@/lib/email/resend"
 import { after } from "next/server"
 import { notify } from "@/lib/notifications/server"
+import { getPublicCounsellingSetup } from "@/app/actions/counselling"
+import { isDateClosed, toLocalDateStr } from "@/lib/counselling/closures"
+import { daysFor, slotTimes } from "@/lib/counselling/schedule"
 
 /**
  * Public form submissions. Every action verifies the Cloudflare Turnstile
@@ -163,8 +166,7 @@ export async function submitPrayerRequest(input: Record<string, unknown>, token:
 /* ---------------- Entretien pastoral ---------------- */
 export async function bookCounselling(
   input: Record<string, unknown>,
-  token: string | null,
-  maxPerSlot: number
+  token: string | null
 ): Promise<FormResult> {
   if (!(await isHuman(token))) return { ok: false, error: CAPTCHA_ERROR }
 
@@ -180,6 +182,29 @@ export async function bookCounselling(
   if (!p.full_name || !p.phone || !p.counselling_date || !p.counselling_time) {
     return { ok: false, error: "Merci de remplir tous les champs obligatoires." }
   }
+
+  // Rules set from the dashboard: usual days and hours, each pastor's days,
+  // blocked days, and the number of people per slot (never trusted from the browser).
+  const { schedule, closures, pastors } = await getPublicCounsellingSetup()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.counselling_date) || !/^\d{2}:\d{2}/.test(p.counselling_time)) {
+    return { ok: false, error: "Date ou heure invalide." }
+  }
+  if (p.counselling_date < toLocalDateStr(new Date(Date.now() - 86_400_000))) {
+    return { ok: false, error: "Cette date est déjà passée." }
+  }
+  if (isDateClosed(p.counselling_date, p.pastor_id, closures)) {
+    return { ok: false, code: "DAY_CLOSED", error: "Il n'y a pas d'entretiens ce jour-là. Veuillez choisir une autre date." }
+  }
+  const pastor = p.pastor_id ? pastors.find((x) => x.id === p.pastor_id) : null
+  if (p.pastor_id && !pastor) return { ok: false, error: "Ce pasteur n'est plus disponible. Choisissez « Indifférent »." }
+  const weekday = new Date(p.counselling_date + "T00:00:00").getDay()
+  if (!daysFor(pastor?.days, schedule).includes(weekday)) {
+    return { ok: false, code: "PASTOR_UNAVAILABLE", error: "Pas d'entretiens ce jour de la semaine. Veuillez choisir une autre date." }
+  }
+  if (!slotTimes(schedule).includes(p.counselling_time.slice(0, 5))) {
+    return { ok: false, error: "Cet horaire n'est pas proposé. Veuillez choisir un autre créneau." }
+  }
+  const maxPerSlot = schedule.maxPerSlot
 
   const supabase = await db()
   const { error } = await supabase.rpc("book_counselling_slot", {
