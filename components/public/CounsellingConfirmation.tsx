@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { CalendarPlus, Check, Clock, Download, MapPin, MessageCircle, UserRound } from "lucide-react";
+import { CalendarPlus, Check, Clock, Download, MapPin, UserRound } from "lucide-react";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { downloadIcs, googleCalendarUrl } from "@/lib/site/add-to-calendar";
 import { fmtLongDate, parseLocalDate, type Occurrence } from "@/lib/site/events";
 import { SLOT_MINUTES, formatHour } from "@/lib/counselling/schedule";
@@ -130,7 +131,7 @@ export default function CounsellingConfirmation({ receipt }: { receipt: Counsell
           rel="noopener noreferrer"
           className={`${button} ${outline} sm:col-span-2`}
         >
-          <MessageCircle size={17} /> Modifier ou annuler par WhatsApp
+          <WhatsAppIcon size={19} className="text-[#25D366]" /> Modifier ou annuler par WhatsApp
         </a>
       </div>
 

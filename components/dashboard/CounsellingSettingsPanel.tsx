@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { AlertTriangle, CalendarClock, CalendarOff, Loader2, Phone, Plus, Save, X } from "lucide-react"
 import { toast } from "sonner"
+import WhatsAppIcon from "@/components/WhatsAppIcon"
 import {
   addClosure,
   getCounsellingDashboard,
@@ -416,8 +417,9 @@ function ClosuresCard({ state, onSaved }: { state: CounsellingDashboard; onSaved
                     href={whatsappUrl(b.phone)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-md bg-[#25D366] px-2 py-0.5 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#25D366] px-2 py-0.5 text-xs font-semibold text-white"
                   >
+                    <WhatsAppIcon size={13} />
                     WhatsApp
                   </a>
                 </span>

@@ -1,5 +1,6 @@
 "use client"
 
+import WhatsAppIcon from "@/components/WhatsAppIcon"
 import { useEffect, useState } from "react"
 import {
   BadgeCheck,
@@ -11,7 +12,6 @@ import {
   History,
   Loader2,
   Mail,
-  MessageCircle,
   Phone,
   ShieldCheck,
   X,
@@ -180,7 +180,7 @@ export default function UserDetailsDialog({ userId, onClose }: { userId: string 
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline"
                       >
-                        <MessageCircle size={13} /> WhatsApp
+                        <WhatsAppIcon size={14} /> WhatsApp
                       </a>
                     </span>
                   ) : (

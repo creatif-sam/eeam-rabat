@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, CheckCircle, MailCheck, MessageCircle, X } from "lucide-react"
+import { AlertTriangle, CheckCircle, MailCheck, X } from "lucide-react"
+import WhatsAppIcon from "@/components/WhatsAppIcon"
 import { confirmationMessage, whatsappUrl } from "@/lib/counselling/whatsapp"
 
 /** "unknown" = dialog reopened later, nothing was emailed this time */
@@ -95,7 +96,7 @@ export default function CounsellingConfirmedDialog({
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#227077] hover:bg-[#1b5a5f] px-4 py-2.5 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
             >
-              <MessageCircle size={17} /> Envoyer sur WhatsApp
+              <WhatsAppIcon size={19} /> Envoyer sur WhatsApp
             </a>
           </div>
         </div>

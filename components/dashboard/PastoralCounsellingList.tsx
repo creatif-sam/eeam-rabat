@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Eye, CheckCircle, Search, FileDown, MessageCircle, X } from "lucide-react";
+import { Eye, CheckCircle, Search, FileDown, X } from "lucide-react";
 import { toast } from "sonner";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import CounsellingSettingsPanel from "@/components/dashboard/CounsellingSettingsPanel";
 import CounsellingConfirmedDialog, { type EmailStatus } from "@/components/dashboard/CounsellingConfirmedDialog";
 import { toLocalDateStr } from "@/lib/counselling/closures";
@@ -337,7 +338,7 @@ export default function PastoralCounsellingList() {
                           onClick={() => setNotify({ item, email: "unknown" })}
                           className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-700"
                         >
-                          <MessageCircle size={14} /> WhatsApp
+                          <WhatsAppIcon size={15} className="text-[#25D366]" /> WhatsApp
                         </button>
                       )}
                     </div>
@@ -418,7 +419,7 @@ export default function PastoralCounsellingList() {
                             title="Envoyer la confirmation sur WhatsApp"
                             aria-label={`Envoyer la confirmation à ${item.full_name} sur WhatsApp`}
                           >
-                            <MessageCircle size={16} />
+                            <WhatsAppIcon size={17} className="text-[#25D366]" />
                           </button>
                         )}
 
