@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Save, Calendar, CheckCircle2 } from "lucide-react";
+import { Save, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import WhatsAppHint from "@/components/public/WhatsAppHint";
+import CounsellingConfirmation, { type CounsellingReceipt } from "@/components/public/CounsellingConfirmation";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { bookCounselling, getSlotCounts } from "@/app/actions/public-forms";
 import { getPublicCounsellingSetup, type PublicCounsellingSetup } from "@/app/actions/counselling";
@@ -70,8 +71,7 @@ export default function PastoralCounsellingForm() {
   const [time, setTime] = useState("");
   const [dateError, setDateError] = useState("");
   const [slotCounts, setSlotCounts] = useState<Record<string, number>>({});
-  const [submitted, setSubmitted] = useState(false);
-  const [bookingRef, setBookingRef] = useState("");
+  const [receipt, setReceipt] = useState<CounsellingReceipt | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneError, setPhoneError] = useState("");
   const [honeypot, setHoneypot] = useState("");
@@ -211,28 +211,17 @@ export default function PastoralCounsellingForm() {
       return;
     }
 
-    setBookingRef(`EP-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 99999)).padStart(5, "0")}`);
-    setSubmitted(true);
+    setReceipt({
+      fullName: form.full_name.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim(),
+      date,
+      time,
+      pastor: selectedPastor?.name ?? null,
+    });
   };
 
-  if (submitted) {
-    return (
-      <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-2xl p-6 text-center space-y-3">
-        <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-800/40 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="text-green-600 dark:text-green-400" size={24} />
-        </div>
-        <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">Réservation envoyée</h3>
-        {bookingRef && (
-          <p className="text-sm font-mono bg-green-100 dark:bg-green-800/30 rounded-lg px-3 py-1.5 inline-block text-green-700 dark:text-green-300">
-            Référence : {bookingRef}
-          </p>
-        )}
-        <p className="text-sm text-green-700 dark:text-green-300">
-          Conservez cette référence. Vous serez contacté(e) pour confirmation.
-        </p>
-      </div>
-    );
-  }
+  if (receipt) return <CounsellingConfirmation receipt={receipt} />;
 
   const availableTimes = getAvailableTimes();
   const queueCount = time ? (slotCounts[time] ?? 0) : null;
