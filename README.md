@@ -26,7 +26,6 @@ Créer un fichier `.env.local` :
 | `RESEND_API_KEY` | Envoi des e-mails |
 | `NEXT_PUBLIC_SITE_URL` | URL de production, utilisée dans les liens des e-mails |
 | `ADMIN_ALERT_EMAILS` | (optionnel) destinataires supplémentaires des alertes, séparés par des virgules |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Confirmations WhatsApp des entretiens pastoraux |
 | `PUBLIC_FORMS_ACCESS_CODE` | Code d'accès des formulaires publics |
 | `NEXT_PUBLIC_APP_VERSION` | Version (cache du service worker) |
 

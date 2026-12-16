@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Eye, CheckCircle, Search, FileDown, X } from "lucide-react";
+import { Eye, CheckCircle, Search, FileDown, MessageCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import CounsellingSettingsPanel from "@/components/dashboard/CounsellingSettingsPanel";
+import CounsellingConfirmedDialog, { type EmailStatus } from "@/components/dashboard/CounsellingConfirmedDialog";
+import { toLocalDateStr } from "@/lib/counselling/closures";
 
 type Counselling = {
   id: string;
@@ -18,22 +20,9 @@ type Counselling = {
   pastors: { name: string } | null;
 };
 
-async function sendConfirmationWhatsApp(item: Counselling) {
-  await fetch("/api/send-whatsapp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      phone: item.phone,
-      full_name: item.full_name,
-      counselling_date: item.counselling_date,
-      counselling_time: item.counselling_time,
-      pastor_name: item.pastors?.name ?? null,
-    }),
-  });
-}
-
-async function sendConfirmationEmail(item: Counselling) {
-  if (!item.email) return;
+/** Returns what really happened, so the dashboard never claims an email that didn't go out. */
+async function sendConfirmationEmail(item: Counselling): Promise<EmailStatus> {
+  if (!item.email) return "none";
   // Escape user-supplied values to prevent XSS in email HTML
   const esc = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -50,15 +39,20 @@ async function sendConfirmationEmail(item: Counselling) {
       <p style="color:#6b7280;font-size:13px">En cas de besoin, n’hésitez pas à nous contacter.</p>
       <p style="color:#6b7280;font-size:13px;margin-top:24px">Église EEAM — Rabat</p>
     </div>`;
-  await fetch("/api/send-email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      to: item.email,
-      subject: "Confirmation de votre entretien pastoral — EEAM Rabat",
-      html,
-    }),
-  });
+  try {
+    const res = await fetch("/api/send-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to: item.email,
+        subject: "Confirmation de votre entretien pastoral — EEAM Rabat",
+        html,
+      }),
+    });
+    return res.ok ? "sent" : "failed";
+  } catch {
+    return "failed";
+  }
 }
 
 export default function PastoralCounsellingList() {
@@ -66,6 +60,11 @@ export default function PastoralCounsellingList() {
   const [data, setData] = useState<Counselling[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Counselling | null>(null);
+  // Booking whose WhatsApp message is being prepared
+  const [notify, setNotify] = useState<{ item: Counselling; email: EmailStatus } | null>(null);
+  const closeNotify = useCallback(() => setNotify(null), []);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const today = toLocalDateStr(new Date());
   const [search, setSearch] = useState("");
   const [filterMonth, setFilterMonth] = useState("");
   const [filterDate, setFilterDate] = useState("");
@@ -143,6 +142,8 @@ export default function PastoralCounsellingList() {
   };
 
   const handleConfirm = async (item: Counselling) => {
+    if (confirmingId) return;
+    setConfirmingId(item.id);
     const { error } = await supabase
       .from("pastoral_counselling")
       .update({ confirmed: true })
@@ -151,21 +152,13 @@ export default function PastoralCounsellingList() {
     if (error) {
       toast.error("La confirmation n'a pas pu être enregistrée. Veuillez réessayer.");
       console.error("[pastoral_counselling confirm]", error.message);
+      setConfirmingId(null);
       return;
     }
 
-    await Promise.all([
-      sendConfirmationEmail(item),
-      sendConfirmationWhatsApp(item),
-    ]);
-    const channels: string[] = [];
-    if (item.email) channels.push(`email (${item.email})`);
-    if (item.phone) channels.push(`WhatsApp (${item.phone})`);
-    toast.success(
-      channels.length > 0
-        ? `Entretien confirmé — confirmation envoyée par ${channels.join(" et ")}`
-        : "Entretien confirmé"
-    );
+    const email = await sendConfirmationEmail(item);
+    setConfirmingId(null);
+    setNotify({ item, email });
     loadCounselling(filterMonth, filterDate);
   };
 
@@ -335,13 +328,24 @@ export default function PastoralCounsellingList() {
                 </div>
                 <div className="mt-3">
                   {item.confirmed ? (
-                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium w-full justify-center">
-                      <CheckCircle size={13} /> Confirmé
-                    </span>
+                    <div className="flex items-stretch gap-2">
+                      <span className="flex flex-1 items-center justify-center gap-1 px-3 py-2 rounded-lg bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium">
+                        <CheckCircle size={13} /> Confirmé
+                      </span>
+                      {item.counselling_date >= today && (
+                        <button
+                          onClick={() => setNotify({ item, email: "unknown" })}
+                          className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-700"
+                        >
+                          <MessageCircle size={14} /> WhatsApp
+                        </button>
+                      )}
+                    </div>
                   ) : (
                     <button
                       onClick={() => handleConfirm(item)}
-                      className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 active:bg-green-800 transition-colors"
+                      disabled={confirmingId !== null}
+                      className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 active:bg-green-800 transition-colors disabled:opacity-60"
                     >
                       <CheckCircle size={14} />
                       Confirmer l'entretien
@@ -407,6 +411,17 @@ export default function PastoralCounsellingList() {
                           <Eye size={16} />
                         </button>
 
+                        {item.confirmed && item.counselling_date >= today && (
+                          <button
+                            onClick={() => setNotify({ item, email: "unknown" })}
+                            className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300"
+                            title="Envoyer la confirmation sur WhatsApp"
+                            aria-label={`Envoyer la confirmation à ${item.full_name} sur WhatsApp`}
+                          >
+                            <MessageCircle size={16} />
+                          </button>
+                        )}
+
                         {item.confirmed ? (
                           <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium">
                             <CheckCircle size={13} /> Confirmé
@@ -414,7 +429,8 @@ export default function PastoralCounsellingList() {
                         ) : (
                           <button
                             onClick={() => handleConfirm(item)}
-                            className="flex items-center gap-1 px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700"
+                            disabled={confirmingId !== null}
+                            className="flex items-center gap-1 px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 disabled:opacity-60"
                           >
                             <CheckCircle size={14} />
                             Confirmer
@@ -429,6 +445,21 @@ export default function PastoralCounsellingList() {
           </div>
         </div>
       ))}
+
+      {notify && (
+        <CounsellingConfirmedDialog
+          booking={{
+            fullName: notify.item.full_name,
+            phone: notify.item.phone,
+            email: notify.item.email,
+            date: notify.item.counselling_date,
+            time: notify.item.counselling_time,
+            pastor: notify.item.pastors?.name ?? null,
+          }}
+          email={notify.email}
+          onClose={closeNotify}
+        />
+      )}
 
       {selected && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">

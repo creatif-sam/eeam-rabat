@@ -12,6 +12,7 @@ import {
   type CounsellingDashboard,
 } from "@/app/actions/counselling"
 import { formatClosureRange, toLocalDateStr } from "@/lib/counselling/closures"
+import { whatsappUrl } from "@/lib/counselling/whatsapp"
 import {
   HALF_HOURS,
   SLOT_MINUTES,
@@ -26,15 +27,6 @@ const inputCls =
   "w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-200 outline-none focus:ring-2 focus:ring-cyan-500"
 
 const cardCls = "rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm overflow-hidden"
-
-/** "06 12 34 56 78" / "+212 6…" → "2126…" for wa.me links */
-function whatsappNumber(phone: string) {
-  const digits = phone.replace(/\D/g, "")
-  if (digits.startsWith("212")) return digits
-  if (digits.startsWith("00212")) return digits.slice(2)
-  if (digits.startsWith("0")) return `212${digits.slice(1)}`
-  return digits
-}
 
 const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d) => b.includes(d))
 
@@ -421,7 +413,7 @@ function ClosuresCard({ state, onSaved }: { state: CounsellingDashboard; onSaved
                     <Phone size={13} /> {b.phone}
                   </a>
                   <a
-                    href={`https://wa.me/${whatsappNumber(b.phone)}`}
+                    href={whatsappUrl(b.phone)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="rounded-md bg-[#25D366] px-2 py-0.5 text-xs font-semibold text-white"
