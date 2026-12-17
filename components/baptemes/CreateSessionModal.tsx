@@ -30,7 +30,7 @@ export default function CreateSessionModal({
   onClose,
 }: Props) {
   const textFields: [keyof CreateForm, string][] = [
-    ["title", "Titre *"],
+    ["title", "Nom de la classe *"],
     ["coordinator", "Coordinateur"],
     ["address", "Adresse"],
   ];
@@ -41,7 +41,7 @@ export default function CreateSessionModal({
         {/* Modal header */}
         <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
           <h2 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Droplet size={16} className="text-cyan-500" /> Nouvelle fiche
+            <Droplet size={16} className="text-cyan-500" /> Nouvelle classe
           </h2>
           <button
             onClick={onClose}
@@ -126,7 +126,7 @@ export default function CreateSessionModal({
             className="w-full flex items-center justify-center gap-2 py-3 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-60 mt-2"
           >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-            Créer la fiche
+            Créer la classe
           </button>
         </div>
       </div>

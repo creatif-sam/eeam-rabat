@@ -22,7 +22,8 @@ export default function EditSessionModal({
   onClose,
 }: Props) {
   const textFields: [keyof EditForm, string][] = [
-    ["full_name", "Nom / Titre"],
+    ["full_name", "Nom de la classe"],
+    ["conseiller", "Coordinateur"],
     ["email", "Email"],
     ["phone", "Téléphone"],
     ["ceremony_location", "Lieu de cérémonie"],
@@ -34,7 +35,7 @@ export default function EditSessionModal({
         {/* Modal header */}
         <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
           <h2 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Edit size={16} className="text-cyan-500" /> Modifier la fiche
+            <Edit size={16} className="text-cyan-500" /> Modifier la classe
           </h2>
           <button
             onClick={onClose}
